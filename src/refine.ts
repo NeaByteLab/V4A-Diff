@@ -45,21 +45,21 @@ export default class Refiner {
 
   /**
    * Build longest common subsequence length table.
-   * @description Computes suffix LCS lengths for grapheme arrays.
+   * @description Computes suffix LCS lengths into a flat row-major buffer.
    * @param oldGraphemes - Original graphemes
    * @param newGraphemes - Replacement graphemes
-   * @returns Table of suffix LCS lengths
+   * @returns Flat row-major suffix LCS length buffer
    */
-  private static buildLcsTable(oldGraphemes: string[], newGraphemes: string[]): number[][] {
-    const table = Array.from(
-      { length: oldGraphemes.length + 1 },
-      () => new Array<number>(newGraphemes.length + 1).fill(0)
-    )
+  private static buildLcsTable(oldGraphemes: string[], newGraphemes: string[]): Int32Array {
+    const rowWidth = newGraphemes.length + 1
+    const table = new Int32Array((oldGraphemes.length + 1) * rowWidth)
     for (let oldIndex = oldGraphemes.length - 1; oldIndex >= 0; oldIndex -= 1) {
+      const rowStart = oldIndex * rowWidth
+      const nextRowStart = rowStart + rowWidth
       for (let newIndex = newGraphemes.length - 1; newIndex >= 0; newIndex -= 1) {
-        table[oldIndex]![newIndex] = oldGraphemes[oldIndex] === newGraphemes[newIndex]
-          ? table[oldIndex + 1]![newIndex + 1]! + 1
-          : Math.max(table[oldIndex + 1]![newIndex]!, table[oldIndex]![newIndex + 1]!)
+        table[rowStart + newIndex] = oldGraphemes[oldIndex] === newGraphemes[newIndex]
+          ? table[nextRowStart + newIndex + 1]! + 1
+          : Math.max(table[nextRowStart + newIndex]!, table[rowStart + newIndex + 1]!)
       }
     }
     return table
@@ -75,8 +75,8 @@ export default class Refiner {
   private static diffGraphemes(oldText: string, newText: string): Types.CharSegment[] {
     const oldGraphemes = this.toGraphemes(oldText)
     const newGraphemes = this.toGraphemes(newText)
-    let prefix = 0
     const maxPrefix = Math.min(oldGraphemes.length, newGraphemes.length)
+    let prefix = 0
     while (prefix < maxPrefix && oldGraphemes[prefix] === newGraphemes[prefix]) {
       prefix += 1
     }
@@ -117,6 +117,7 @@ export default class Refiner {
     newGraphemes: string[],
     segments: Types.CharSegment[]
   ): void {
+    const rowWidth = newGraphemes.length + 1
     const table = this.buildLcsTable(oldGraphemes, newGraphemes)
     let oldIndex = 0
     let newIndex = 0
@@ -125,7 +126,9 @@ export default class Refiner {
         this.pushSegment(segments, 'equal', oldGraphemes[oldIndex]!)
         oldIndex += 1
         newIndex += 1
-      } else if (table[oldIndex + 1]![newIndex]! >= table[oldIndex]![newIndex + 1]!) {
+      } else if (
+        table[(oldIndex + 1) * rowWidth + newIndex]! >= table[oldIndex * rowWidth + newIndex + 1]!
+      ) {
         this.pushSegment(segments, 'delete', oldGraphemes[oldIndex]!)
         oldIndex += 1
       } else {
