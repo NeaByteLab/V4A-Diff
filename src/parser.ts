@@ -41,10 +41,10 @@ export default class Parser {
    * Parse create-mode diff lines.
    * @description Extracts added lines from create diff format.
    * @param diffLines - Prefixed diff lines to parse
-   * @returns Joined output text string
+   * @returns Output lines without the '+' prefix
    * @throws SyntaxError when line lacks '+' prefix
    */
-  static parseCreateDiff(diffLines: string[]): string {
+  static parseCreateDiff(diffLines: string[]): string[] {
     const state = this.createState(diffLines)
     const outputLines: string[] = []
     while (!this.isDone(state, false)) {
@@ -57,7 +57,7 @@ export default class Parser {
       }
       outputLines.push(currentLine.slice(1))
     }
-    return outputLines.join('\n')
+    return outputLines
   }
 
   /**

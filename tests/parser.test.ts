@@ -50,18 +50,18 @@ Deno.test('Parser.parseCreateDiff - error includes line number', () => {
 })
 
 Deno.test('Parser.parseCreateDiff - parses multiple add lines', () => {
-  const createText = Parser.parseCreateDiff(['+aaa', '+bbb', '+ccc'])
-  assertEquals(createText, 'aaa\nbbb\nccc')
+  const createLines = Parser.parseCreateDiff(['+aaa', '+bbb', '+ccc'])
+  assertEquals(createLines, ['aaa', 'bbb', 'ccc'])
 })
 
 Deno.test('Parser.parseCreateDiff - parses single add line', () => {
-  const createText = Parser.parseCreateDiff(['+hello'])
-  assertEquals(createText, 'hello')
+  const createLines = Parser.parseCreateDiff(['+hello'])
+  assertEquals(createLines, ['hello'])
 })
 
 Deno.test('Parser.parseCreateDiff - preserves empty line content', () => {
-  const createText = Parser.parseCreateDiff(['+line1', '+', '+line3'])
-  assertEquals(createText, 'line1\n\nline3')
+  const createLines = Parser.parseCreateDiff(['+line1', '+', '+line3'])
+  assertEquals(createLines, ['line1', '', 'line3'])
 })
 
 Deno.test('Parser.parseCreateDiff - throws on delete prefix', () => {

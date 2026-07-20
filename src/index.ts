@@ -47,8 +47,8 @@ export default class V4A {
       this.stripEnvelope(Parser.normalizeDiffLines(diffText))
     )
     if (mode === 'create') {
-      const resultText = Parser.parseCreateDiff(diffLines)
-      return this.buildResult(sourceText, resultText, resultText.split('\n'), 'add')
+      const resultLines = Parser.parseCreateDiff(diffLines)
+      return this.buildResult(sourceText, resultLines.join('\n'), resultLines, 'add')
     }
     return this.applyChunks(sourceText, Parser.parseUpdateDiff(diffLines, sourceText).diffChunks)
   }
