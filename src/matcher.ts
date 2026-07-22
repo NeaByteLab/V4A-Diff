@@ -123,6 +123,21 @@ export default class Matcher {
       }
       const anchorIndex = this.searchLines(sourceLines, anchorText, sourceOffset, strategy.mapFn)
       if (anchorIndex !== -1) {
+        if (strategy.fuzzScore === 0) {
+          const secondIndex = this.searchLines(
+            sourceLines,
+            anchorText,
+            anchorIndex + 1,
+            strategy.mapFn
+          )
+          if (secondIndex !== -1) {
+            throw new SyntaxError(
+              `ambiguous anchor "${anchorText}" matches multiple source lines (${
+                anchorIndex + 1
+              } and ${secondIndex + 1}); add surrounding context lines to make it unique`
+            )
+          }
+        }
         state.fuzzScore += strategy.fuzzScore
         return anchorIndex
       }

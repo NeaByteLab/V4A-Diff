@@ -73,6 +73,15 @@ Deno.test('V4A.apply - all mapped space variants normalize', () => {
   }
 })
 
+Deno.test('V4A.apply - ambiguous anchor matching multiple lines throws', () => {
+  const source = 'const tips = x()\ndoA()\nconst tips = x()\ndoB()'
+  assertThrows(
+    () => V4A.apply(source, '@@ const tips = x()\n-const tips = x()\n+const tips = x().sort()'),
+    SyntaxError,
+    'ambiguous anchor'
+  )
+})
+
 Deno.test('V4A.apply - anchor resolves through unicode normalization', () => {
   const applyResult = V4A.apply(
     'call(\u201carg\u201d)\nx',
