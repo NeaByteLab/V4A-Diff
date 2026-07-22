@@ -201,7 +201,10 @@ export default class Matcher {
    * @returns ASCII-normalized line string
    */
   private static normalizeUnicode(line: string): string {
-    return line.trim().replace(this.unicodePattern, (char) => this.unicodeReplacements[char]!)
+    return line
+      .normalize('NFC')
+      .trim()
+      .replace(this.unicodePattern, (char) => this.unicodeReplacements[char]!)
   }
 
   /**

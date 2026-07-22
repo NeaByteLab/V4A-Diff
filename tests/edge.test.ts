@@ -334,10 +334,11 @@ Deno.test('V4A.apply - leading empty lines before envelope are stripped', () => 
   assertEquals(applyResult.text, 'y')
 })
 
-Deno.test('V4A.apply - matcher does not apply NFC normalization', () => {
+Deno.test('V4A.apply - matcher applies NFC normalization', () => {
   const precomposed = '\u00e9'
   const decomposed = 'e\u0301'
-  assertThrows(() => V4A.apply(`${precomposed}\ntail`, `@@\n-${decomposed}\n+ok\n tail`))
+  const applyResult = V4A.apply(`${precomposed}\ntail`, `@@\n-${decomposed}\n+ok\n tail`)
+  assertEquals(applyResult.text, 'ok\ntail')
 })
 
 Deno.test('V4A.apply - mixed CRLF and LF source', () => {
