@@ -115,6 +115,14 @@ Deno.test('V4A.apply - bare triple star marker is rejected', () => {
   assertThrows(() => V4A.apply('a\nb', '@@\n a\n-b\n+B\n***'))
 })
 
+Deno.test('V4A.apply - bare triple star mid-patch with trailing content throws', () => {
+  assertThrows(
+    () => V4A.apply('a\nb\nc', '@@\n a\n-b\n+B\n***\n c'),
+    SyntaxError,
+    'unexpected line'
+  )
+})
+
 Deno.test('V4A.apply - blank context line matches', () => {
   const applyResult = V4A.apply('a\n\nb', '@@\n a\n \n-b\n+B')
   assertEquals(applyResult.text, 'a\n\nB')
@@ -177,8 +185,16 @@ Deno.test('V4A.apply - create preserves trailing blank lines', () => {
   assertEquals(V4A.apply('', '+a\n+\n+', 'create').text, 'a\n\n')
 })
 
+Deno.test('V4A.apply - create rejects bare anchor line', () => {
+  assertThrows(() => V4A.apply('', '@@\n+x', 'create'), SyntaxError, "expected '+' prefix")
+})
+
 Deno.test('V4A.apply - create rejects non plus prefix line', () => {
   assertThrows(() => V4A.apply('', '+ok\n-bad', 'create'))
+})
+
+Deno.test('V4A.apply - create rejects space-prefixed context line', () => {
+  assertThrows(() => V4A.apply('', '+ok\n bad', 'create'), SyntaxError, "expected '+' prefix")
 })
 
 Deno.test('V4A.apply - curly apostrophe anchor normalizes', () => {
@@ -208,6 +224,12 @@ Deno.test('V4A.apply - delete content starting with single at sign', () => {
 Deno.test('V4A.apply - delete every line via end of file marker', () => {
   const applyResult = V4A.apply('a\nb\nc', '@@\n-a\n-b\n-c\n*** End of File')
   assertEquals(applyResult.text, '')
+})
+
+Deno.test('V4A.apply - delete mode ignores malformed diff text', () => {
+  const applyResult = V4A.apply('a\nb', 'GARBAGE\n???not a patch', 'delete')
+  assertEquals(applyResult.text, '')
+  assertEquals(applyResult.diff.length, 2)
 })
 
 Deno.test('V4A.apply - delete mode normalizes CRLF source', () => {
@@ -385,6 +407,26 @@ Deno.test('V4A.apply - non breaking space anchor normalizes', () => {
   assertEquals(applyResult.text, 'ab')
 })
 
+Deno.test('V4A.apply - non-string source throws TypeError', () => {
+  assertThrows(
+    () => V4A.apply(123 as unknown as string, '@@\n-x\n+y'),
+    TypeError
+  )
+})
+
+Deno.test('V4A.apply - nonexistent anchor is ignored when context still matches', () => {
+  const applyResult = V4A.apply('a\nb\nc', '@@ NONEXISTENT\n a\n-b\n+B\n c')
+  assertEquals(applyResult.text, 'a\nB\nc')
+})
+
+Deno.test('V4A.apply - nonexistent anchor with unmatched context throws', () => {
+  assertThrows(
+    () => V4A.apply('a\nb\nc', '@@ NONEXISTENT\n zzz\n-b\n+B'),
+    SyntaxError,
+    'unmatched context'
+  )
+})
+
 Deno.test('V4A.apply - null diff is identity', () => {
   const applyResult = V4A.apply('x', null as unknown as string, 'update')
   assertEquals(applyResult.text, 'x')
@@ -393,6 +435,13 @@ Deno.test('V4A.apply - null diff is identity', () => {
 Deno.test('V4A.apply - null source coerces then add preserves empty line', () => {
   const applyResult = V4A.apply(null as unknown as string, '@@\n+HEAD', 'update')
   assertEquals(applyResult.text, 'HEAD\n')
+})
+
+Deno.test('V4A.apply - object source throws TypeError', () => {
+  assertThrows(
+    () => V4A.apply({} as unknown as string, '@@\n-x\n+y'),
+    TypeError
+  )
 })
 
 Deno.test('V4A.apply - prefix anchor fallback on longer line', () => {
@@ -460,6 +509,18 @@ Deno.test('V4A.apply - two change groups split chunks with correct line numbers'
       ['equal', 5, 5]
     ]
   )
+})
+
+Deno.test('V4A.apply - undefined source and undefined diff yield empty single equal line', () => {
+  const applyResult = V4A.apply(
+    undefined as unknown as string,
+    undefined as unknown as string,
+    'update'
+  )
+  assertEquals(applyResult.text, '')
+  assertEquals(applyResult.source, '')
+  assertEquals(applyResult.diff.length, 1)
+  assertEquals(applyResult.diff[0]!.type, 'equal')
 })
 
 Deno.test('V4A.apply - unequal delete add counts one delete two add', () => {
