@@ -1,5 +1,5 @@
 import type * as Types from '@app/types.ts'
-import { assertEquals } from '@std/assert'
+import { assertEquals, assertThrows } from '@std/assert'
 import Matcher from '@app/matcher.ts'
 
 function makeState(): Types.ParserState {
@@ -56,9 +56,9 @@ Deno.test('Matcher.contextStrategies - third strategy is collapseSpace with fuzz
   assertEquals(Matcher.contextStrategies[2]!.fuzzScore, 50)
 })
 
-Deno.test('Matcher.findContext - does not match before startIndex', () => {
-  const matchResult = Matcher.findContext(['aaa', 'bbb', 'aaa'], ['aaa'], 1, false)
-  assertEquals(matchResult.matchedIndex, 2)
+Deno.test('Matcher.findContext - EOF fallback returns -1 when nothing matches', () => {
+  const matchResult = Matcher.findContext(['aaa', 'bbb'], ['zzz'], 0, true)
+  assertEquals(matchResult.matchedIndex, -1)
 })
 
 Deno.test('Matcher.findContext - EOF mode falls back with penalty', () => {
@@ -71,6 +71,17 @@ Deno.test('Matcher.findContext - EOF mode matches at end of file', () => {
   const matchResult = Matcher.findContext(['aaa', 'bbb', 'ccc'], ['ccc'], 0, true)
   assertEquals(matchResult.matchedIndex, 2)
   assertEquals(matchResult.fuzzScore, 0)
+})
+
+Deno.test('Matcher.findContext - EOF prefers tail over earlier duplicate', () => {
+  const matchResult = Matcher.findContext(['dup', 'x', 'dup'], ['dup'], 0, true)
+  assertEquals(matchResult.matchedIndex, 2)
+  assertEquals(matchResult.fuzzScore, 0)
+})
+
+Deno.test('Matcher.findContext - does not match before startIndex', () => {
+  const matchResult = Matcher.findContext(['aaa', 'bbb', 'aaa'], ['aaa'], 1, false)
+  assertEquals(matchResult.matchedIndex, 2)
 })
 
 Deno.test('Matcher.findContext - empty context returns startIndex', () => {
@@ -139,11 +150,36 @@ Deno.test('Matcher.resolveAnchor - accumulates fuzz score in state', () => {
   assertEquals(state.fuzzScore, 6)
 })
 
+Deno.test('Matcher.resolveAnchor - all-whitespace anchor is not resolved by prefix fallback', () => {
+  const state = makeState()
+  const anchorIndex = Matcher.resolveAnchor('   ', ['aaa', 'bbb'], 0, state)
+  assertEquals(anchorIndex, 0)
+  assertEquals(state.fuzzScore, 0)
+})
+
 Deno.test('Matcher.resolveAnchor - exact anchor match returns index', () => {
   const state = makeState()
   const anchorIndex = Matcher.resolveAnchor('bbb', ['aaa', 'bbb', 'ccc'], 0, state)
   assertEquals(anchorIndex, 1)
   assertEquals(state.fuzzScore, 0)
+})
+
+Deno.test('Matcher.resolveAnchor - prefix fallback adds identity fuzz plus five', () => {
+  const state = makeState()
+  const anchorIndex = Matcher.resolveAnchor('func', ['x', 'func longName'], 0, state)
+  assertEquals(anchorIndex, 1)
+  assertEquals(state.fuzzScore, 5)
+})
+
+Deno.test('Matcher.resolveAnchor - prefix fallback resolves on longer source line', () => {
+  const state = makeState()
+  const anchorIndex = Matcher.resolveAnchor(
+    'const foo',
+    ['x', 'const foobar = 1'],
+    0,
+    state
+  )
+  assertEquals(anchorIndex, 1)
 })
 
 Deno.test('Matcher.resolveAnchor - returns sourceOffset when not found', () => {
@@ -164,6 +200,15 @@ Deno.test('Matcher.resolveAnchor - skips pre-match and keeps sourceOffset', () =
   assertEquals(anchorIndex, 2)
 })
 
+Deno.test('Matcher.resolveAnchor - throws on ambiguous exact anchor', () => {
+  const state = makeState()
+  assertThrows(
+    () => Matcher.resolveAnchor('dup', ['dup', 'x', 'dup'], 0, state),
+    SyntaxError,
+    'ambiguous anchor'
+  )
+})
+
 Deno.test('Matcher.resolveAnchor - trim fuzz matches anchor with whitespace', () => {
   const state = makeState()
   const anchorIndex = Matcher.resolveAnchor('bbb', ['aaa', '  bbb  ', 'ccc'], 0, state)
@@ -181,4 +226,11 @@ Deno.test('Matcher.resolveAnchor - unicode fuzz matches anchor with smart chars'
   )
   assertEquals(anchorIndex, 1)
   assertEquals(state.fuzzScore, 10)
+})
+
+Deno.test('Matcher.resolveAnchor - unmatched anchor returns sourceOffset without fuzz', () => {
+  const state = makeState()
+  const anchorIndex = Matcher.resolveAnchor('zzz', ['aaa', 'bbb'], 1, state)
+  assertEquals(anchorIndex, 1)
+  assertEquals(state.fuzzScore, 0)
 })
