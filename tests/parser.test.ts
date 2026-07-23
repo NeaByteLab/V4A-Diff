@@ -11,6 +11,18 @@ Deno.test('Parser.normalizeDiffLines - handles single line', () => {
   assertEquals(diffLines, ['single'])
 })
 
+Deno.test('Parser.normalizeDiffLines - keeps only one trailing empty removed', () => {
+  assertEquals(Parser.normalizeDiffLines('aaa\n\n'), ['aaa', ''])
+})
+
+Deno.test('Parser.normalizeDiffLines - lone CRLF yields single empty line', () => {
+  assertEquals(Parser.normalizeDiffLines('\r\n'), [''])
+})
+
+Deno.test('Parser.normalizeDiffLines - lone newline yields single empty line', () => {
+  assertEquals(Parser.normalizeDiffLines('\n'), [''])
+})
+
 Deno.test('Parser.normalizeDiffLines - preserves internal empty lines', () => {
   const diffLines = Parser.normalizeDiffLines('aaa\n\nbbb')
   assertEquals(diffLines, ['aaa', '', 'bbb'])
@@ -29,6 +41,10 @@ Deno.test('Parser.normalizeDiffLines - splits on newline', () => {
 Deno.test('Parser.normalizeDiffLines - trims trailing empty line', () => {
   const diffLines = Parser.normalizeDiffLines('aaa\nbbb\n')
   assertEquals(diffLines, ['aaa', 'bbb'])
+})
+
+Deno.test('Parser.parseCreateDiff - empty input yields empty output', () => {
+  assertEquals(Parser.parseCreateDiff([]), [])
 })
 
 Deno.test('Parser.parseCreateDiff - error has no colon after line number', () => {
@@ -77,6 +93,40 @@ Deno.test('Parser.parseCreateDiff - throws on missing + prefix', () => {
     () => Parser.parseCreateDiff(['+ok', ' bad']),
     SyntaxError,
     "expected '+' prefix"
+  )
+})
+
+Deno.test('Parser.parseUpdateDiff - EOF fallback to earlier match adds heavy fuzz', () => {
+  const parseResult = Parser.parseUpdateDiff(
+    ['@@', '-target', '+T', '*** End of File'],
+    'target\nafter\nmore'
+  )
+  assertEquals(parseResult.diffChunks.length, 1)
+  assertEquals(parseResult.diffChunks[0]!.sourceIndex, 0)
+  assertEquals(parseResult.fuzzScore, 10000)
+})
+
+Deno.test('Parser.parseUpdateDiff - add-only section anchors chunk at context start', () => {
+  const parseResult = Parser.parseUpdateDiff(['@@', '+x'], 'a\nb')
+  assertEquals(parseResult.diffChunks.length, 1)
+  assertEquals(parseResult.diffChunks[0]!.sourceIndex, 0)
+  assertEquals(parseResult.diffChunks[0]!.deletedLines, [])
+  assertEquals(parseResult.diffChunks[0]!.insertedLines, ['x'])
+})
+
+Deno.test('Parser.parseUpdateDiff - bare star terminating section mid-patch throws unexpected line', () => {
+  assertThrows(
+    () => Parser.parseUpdateDiff(['@@', ' a', '-b', '+B', '***', ' c'], 'a\nb\nc'),
+    SyntaxError,
+    'unexpected line'
+  )
+})
+
+Deno.test('Parser.parseUpdateDiff - empty section between anchors throws', () => {
+  assertThrows(
+    () => Parser.parseUpdateDiff(['@@ a', '@@ b', ' b'], 'a\nb'),
+    SyntaxError,
+    'empty section'
   )
 })
 
@@ -190,6 +240,17 @@ Deno.test('Parser.parseUpdateDiff - throws on unmatched context', () => {
     SyntaxError,
     'unmatched context'
   )
+})
+
+Deno.test('Parser.parseUpdateDiff - unexpected line error carries line number and content', () => {
+  try {
+    Parser.parseUpdateDiff(['@@', ' a', '-b', '+B', '***', ' c'], 'a\nb\nc')
+  } catch (error) {
+    const err = error as Error
+    assertEquals(err.message.startsWith('line '), true)
+    assertEquals(err.message.includes('unexpected line "***"'), true)
+    assertEquals(err.message.includes('unexpected line prefix'), false)
+  }
 })
 
 Deno.test('Parser.parseUpdateDiff - unexpected prefix error includes line number', () => {
