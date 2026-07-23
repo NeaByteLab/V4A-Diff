@@ -29,6 +29,24 @@ Deno.test('V4A.refine - block pairs delete and add by index', () => {
   ])
 })
 
+Deno.test('V4A.refine - block with more adds than deletes refines first pair only', () => {
+  const refined = V4A.refine([
+    { type: 'delete', value: 'ab', oldLine: 1, newLine: null },
+    { type: 'add', value: 'ac', oldLine: null, newLine: 1 },
+    { type: 'add', value: 'ad', oldLine: null, newLine: 2 }
+  ])
+  assertEquals(refined.map((line) => line.type), ['delete', 'add', 'add'])
+  assertEquals(refined[0]!.segments, [
+    { type: 'equal', value: 'a' },
+    { type: 'delete', value: 'b' }
+  ])
+  assertEquals(refined[1]!.segments, [
+    { type: 'equal', value: 'a' },
+    { type: 'add', value: 'c' }
+  ])
+  assertEquals(refined[2]!.segments, undefined)
+})
+
 Deno.test('V4A.refine - empty diff returns empty array', () => {
   assertEquals(V4A.refine([]), [])
 })
@@ -87,6 +105,18 @@ Deno.test('V4A.refine - preserves line count and line numbers', () => {
   assertEquals(refined.length, applyResult.diff.length)
   assertEquals(refined[1]!.oldLine, 2)
   assertEquals(refined[2]!.newLine, 2)
+})
+
+Deno.test('V4A.refine - preserves order and count for uneven block', () => {
+  const input = [
+    { type: 'delete' as const, value: 'x1', oldLine: 1, newLine: null },
+    { type: 'delete' as const, value: 'x2', oldLine: 2, newLine: null },
+    { type: 'add' as const, value: 'X1', oldLine: null, newLine: 1 }
+  ]
+  const refined = V4A.refine(input)
+  assertEquals(refined.length, input.length)
+  assertEquals(refined.map((line) => line.type), ['delete', 'delete', 'add'])
+  assertEquals(refined.map((line) => line.value), ['x1', 'x2', 'X1'])
 })
 
 Deno.test('V4A.refine - segments pure deletion within line', () => {
